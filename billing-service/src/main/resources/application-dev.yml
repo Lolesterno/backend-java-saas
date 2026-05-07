@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/platform?currentSchema=billing
+    username: platform
+    password: platform_dev
+  data:
+    redis:
+      host: localhost
+      port: 6379

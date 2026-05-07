@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: tenant-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    schemas: tenant
+    default-schema: tenant
+    create-schemas: true
+
+server:
+  port: 8002
+
+redis:
+  streams:
+    consumer-group: tenant-service-group
+    consumer-name: tenant-service-consumer-1
+    user-registered-stream: stream:user:registered
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized

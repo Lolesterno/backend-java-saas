@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/platform
+    username: platform
+    password: platform_dev
+  jpa:
+    properties:
+      hibernate:
+        default_schema: tenant
+  data:
+    redis:
+      host: localhost
+      port: 6379

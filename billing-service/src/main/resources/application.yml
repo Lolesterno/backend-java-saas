@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: billing-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: billing
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    schemas: billing
+    default-schema: billing
+    create-schemas: true
+
+server:
+  port: 8003
+
+redis:
+  streams:
+    consumer-group: billing-service-group
+    consumer-name: billing-service-consumer-1
+    tenant-created-stream: stream:tenant:created
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized

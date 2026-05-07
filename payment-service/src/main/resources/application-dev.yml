@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/platform
+    username: platform
+    password: platform_dev
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+payment:
+  encryption:
+    master-key: ${PAYMENT_MASTER_KEY:dev_master_key_256bits_must_be_32chars!}

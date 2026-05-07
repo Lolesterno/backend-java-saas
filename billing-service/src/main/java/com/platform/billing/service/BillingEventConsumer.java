@@ -1,0 +1,95 @@
+package com.platform.billing.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.data.redis.connection.stream.*;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Slf4j
+@Component
+@EnableAsync
+@RequiredArgsConstructor
+public class BillingEventConsumer {
+
+    private final StringRedisTemplate redisTemplate;
+    private final BillingService billingService;
+
+    @Value("${redis.streams.tenant-created-stream}")
+    private String streamKey;
+
+    @Value("${redis.streams.consumer-group}")
+    private String consumerGroup;
+
+    @Value("${redis.streams.consumer-name}")
+    private String consumerName;
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void init() {
+        try {
+            redisTemplate.opsForStream().createGroup(streamKey, ReadOffset.from("0"), consumerGroup);
+            log.info("Consumer group '{}' created for stream '{}'", consumerGroup, streamKey);
+        } catch (Exception e) {
+            log.info("Consumer group '{}' already exists", consumerGroup);
+        }
+        startConsuming();
+    }
+
+    @Async
+    public void startConsuming() {
+        log.info("Starting Redis Stream consumer for '{}'", streamKey);
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                List<MapRecord<String, Object, Object>> messages = redisTemplate.opsForStream()
+                        .read(Consumer.from(consumerGroup, consumerName),
+                                StreamReadOptions.empty().count(10).block(Duration.ofSeconds(2)),
+                                StreamOffset.create(streamKey, ReadOffset.lastConsumed()));
+                if (messages != null) {
+                    for (MapRecord<String, Object, Object> message : messages) {
+                        processMessage(message);
+                        redisTemplate.opsForStream().acknowledge(streamKey, consumerGroup, message.getId());
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Error consuming billing stream: {}", e.getMessage());
+                sleep(3000);
+            }
+        }
+    }
+
+    private void processMessage(MapRecord<String, Object, Object> message) {
+        try {
+            Map<Object, Object> data = message.getValue();
+            String eventType = (String) data.get("eventType");
+
+            if ("TENANT_CREATED".equals(eventType)) {
+                UUID tenantId = UUID.fromString((String) data.get("tenantId"));
+                com.platform.billing.dto.CreateSubscriptionRequest req =
+                        new com.platform.billing.dto.CreateSubscriptionRequest(tenantId, "free");
+                billingService.create(req);
+                log.info("Free subscription created for tenant {}", tenantId);
+            }
+        } catch (Exception e) {
+            log.error("Error processing billing message {}: {}", message.getId(), e.getMessage());
+        }
+    }
+
+    private void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+}
