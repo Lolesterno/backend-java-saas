@@ -17,6 +17,9 @@
         <module>tenant-service</module>
         <module>billing-service</module>
         <module>payment-service</module>
+        <module>fleet-service</module>
+        <module>customer-service</module>
+        <module>booking-service</module>
     </modules>
 
     <properties>

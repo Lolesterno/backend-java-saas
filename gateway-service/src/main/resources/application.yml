@@ -48,6 +48,15 @@ billing-service:
 payment-service:
   url: ${PAYMENT_SERVICE_URL:http://localhost:8004}
 
+fleet-service:
+  url: ${FLEET_SERVICE_URL:http://localhost:8005}
+
+customer-service:
+  url: ${CUSTOMER_SERVICE_URL:http://localhost:8006}
+
+booking-service:
+  url: ${BOOKING_SERVICE_URL:http://localhost:8007}
+
 management:
   endpoints:
     web:

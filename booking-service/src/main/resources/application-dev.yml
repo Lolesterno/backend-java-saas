@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/platform
+    username: platform
+    password: platform_dev
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+
+data:
+  redis:
+    host: localhost
+    port: 6379
