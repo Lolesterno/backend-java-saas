@@ -13,6 +13,7 @@ public record ChargeResponse(
         String cardBrand,
         String responseCode,
         String responseMessage,
+        String gatewayTransactionId,
         OffsetDateTime createdAt
 ) {
 }

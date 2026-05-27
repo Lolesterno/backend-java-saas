@@ -8,6 +8,11 @@ spring:
       host: localhost
       port: 6379
 
+stripe:
+  secret-key: ${STRIPE_SECRET_KEY}
+  public-key: ${STRIPE_PUBLIC_KEY}
+  mode: sandbox
+
 payment:
   encryption:
     master-key: ${PAYMENT_MASTER_KEY:dev_master_key_256bits_must_be_32chars!}

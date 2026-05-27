@@ -134,6 +134,25 @@ public class BookingService {
         return toResponse(booking);
     }
 
+    @Transactional
+    public BookingResponse updatePayment(UUID id, UpdatePaymentRequest request) {
+        UUID tenantId = UUID.fromString(TenantContext.getTenantId());
+        Booking booking = bookingRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + id));
+
+        booking.setTransactionId(request.transactionId());
+        booking.setPaymentStatus(request.paymentStatus());
+
+        if ("PAID".equals(request.paymentStatus()) && "PENDING".equals(booking.getStatus())) {
+            booking.setStatus("CONFIRMED");
+            publishEvent("BOOKING_CONFIRMED", booking);
+        }
+
+        bookingRepository.save(booking);
+        log.info("Booking {} payment updated: {} - tx: {}", id, request.paymentStatus(), request.transactionId());
+        return toResponse(booking);
+    }
+
     public AvailabilityResponse checkAvailability(AvailabilityRequest request) {
         return availabilityService.checkAvailability(
                 request.vehicleId(), request.startDate(), request.endDate());

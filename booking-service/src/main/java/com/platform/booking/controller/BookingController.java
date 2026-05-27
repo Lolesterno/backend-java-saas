@@ -19,62 +19,70 @@ public class BookingController {
 
     private final BookingService bookingService;
 
-    @GetMapping("/bookings")
+    @GetMapping("/")
     public ResponseEntity<List<BookingResponse>> list(
             @RequestParam(required = false) String status) {
         return ResponseEntity.ok(bookingService.list(status));
     }
 
-    @GetMapping("/bookings/{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<BookingResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(bookingService.getById(id));
     }
 
-    @GetMapping("/bookings/vehicle/{vehicleId}")
+    @GetMapping("/vehicle/{vehicleId}")
     public ResponseEntity<List<BookingResponse>> getByVehicle(@PathVariable UUID vehicleId) {
         return ResponseEntity.ok(bookingService.getByVehicle(vehicleId));
     }
 
-    @GetMapping("/bookings/customer/{customerId}")
+    @GetMapping("/customer/{customerId}")
     public ResponseEntity<List<BookingResponse>> getByCustomer(@PathVariable UUID customerId) {
         return ResponseEntity.ok(bookingService.getByCustomer(customerId));
     }
 
-    @GetMapping("/bookings/calendar")
+    @GetMapping("/calendar")
     public ResponseEntity<List<BookingResponse>> getByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to) {
         return ResponseEntity.ok(bookingService.getByDateRange(from, to));
     }
 
-    @PostMapping("/bookings")
+    @PostMapping("/")
     public ResponseEntity<BookingResponse> create(
             @Valid @RequestBody CreateBookingRequest request,
             @RequestHeader(value = "X-User-Id", required = false) UUID userId) {
         return ResponseEntity.ok(bookingService.create(request, userId));
     }
 
-    @PutMapping("/bookings/{id}")
+    @PutMapping("/{id}")
     public ResponseEntity<BookingResponse> update(
             @PathVariable UUID id,
             @RequestBody UpdateBookingRequest request) {
         return ResponseEntity.ok(bookingService.update(id, request));
     }
 
-    @PatchMapping("/bookings/{id}/status")
+    @PatchMapping("/{id}/status")
     public ResponseEntity<BookingResponse> updateStatus(
             @PathVariable UUID id,
             @RequestParam String status) {
         return ResponseEntity.ok(bookingService.updateStatus(id, status));
     }
 
-    @PostMapping("/bookings/availability")
+    @PostMapping("/availability")
     public ResponseEntity<AvailabilityResponse> checkAvailability(
             @Valid @RequestBody AvailabilityRequest request) {
         return ResponseEntity.ok(bookingService.checkAvailability(request));
     }
 
-    @GetMapping("/bookings/count")
+    @PatchMapping("/{id}/payment")
+    public ResponseEntity<BookingResponse> updatePayment(
+            @PathVariable UUID id,
+            @RequestBody UpdatePaymentRequest request
+    ) {
+        return ResponseEntity.ok(bookingService.updatePayment(id, request));
+    }
+
+    @GetMapping("/count")
     public ResponseEntity<Long> countActive() {
         return ResponseEntity.ok(bookingService.countActive());
     }
