@@ -10,6 +10,7 @@ public record SubscriptionResponse(
         String status,
         OffsetDateTime currentPeriodStart,
         OffsetDateTime currentPeriodEnd,
-        boolean cancelAtPeriodEnd
+        String stripeCustomerId,
+        String stripePaymentIntentId
 ) {
 }

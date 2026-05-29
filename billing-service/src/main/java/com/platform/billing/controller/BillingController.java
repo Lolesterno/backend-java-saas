@@ -23,32 +23,38 @@ public class BillingController {
     }
 
     @GetMapping("/subscriptions/{tenantId}")
-    public ResponseEntity<SubscriptionResponse> getSubscription(@PathVariable UUID tenantID) {
-        return ResponseEntity.ok(billingService.getSubscription(tenantID));
+    public ResponseEntity<SubscriptionResponse> getSubscription(@PathVariable UUID tenantId) {
+        return ResponseEntity.ok(billingService.getSubscription(tenantId));
     }
 
-    @PostMapping("/subscriptions")
-    public ResponseEntity<SubscriptionResponse> create (
-            @Valid @RequestBody CreateSubscriptionRequest req
+    @PostMapping("/checkout")
+    public ResponseEntity<CheckoutResponse> checkout(
+            @Valid @RequestBody CheckoutRequest request,
+            @RequestHeader("X-Tenant-Id") String tenantId,
+            @RequestHeader(value = "X-Tenant-Email", required = false) String email
             ) {
-        return ResponseEntity.ok(billingService.create(req));
+        return ResponseEntity.ok(billingService.checkout(
+                    UUID.fromString(tenantId),
+                    email != null ? email : "tenant@platform.com",
+                    request
+                ));
     }
 
-    @PutMapping("/subscription/{tenantId}")
-    public ResponseEntity<SubscriptionResponse> updatePlan(
-            @PathVariable UUID tenantId,
-            @Valid @RequestBody UpdateSubscriptionRequest request
-            ) {
-        return ResponseEntity.ok(billingService.updatePlan(tenantId, request));
+    @PostMapping("/activate")
+    public ResponseEntity<SubscriptionResponse> activate(
+            @RequestHeader("X-Tenant-Id") String tenantId,
+            @RequestParam String paymentIntentId,
+            @RequestParam String planName
+    ) {
+        return ResponseEntity.ok(billingService.activatePlan(
+                UUID.fromString(tenantId), paymentIntentId, planName
+        ));
     }
 
-    @GetMapping("/usage/{tenantId}")
-    public ResponseEntity<UsageResponse> getUsage (@PathVariable UUID tenantId) {
-        return ResponseEntity.ok(billingService.getUsage(tenantId));
+    @GetMapping("/subscriptions")
+    public ResponseEntity<List<SubscriptionResponse>> getAllSubscriptions() {
+        return ResponseEntity.ok(billingService.getAllSubscriptions());
     }
 
-    @GetMapping("/usage/{tenantId}/history")
-    public ResponseEntity<List<UsageHistoryResponse>> getUsageHistory(@PathVariable UUID tenantId) {
-        return ResponseEntity.ok(billingService.getUsageHistory(tenantId));
-    }
+
 }

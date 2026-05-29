@@ -123,6 +123,17 @@ public class AuthService {
         }
 
         var claims = jwtService.validateAndParse(token);
+        String type = claims.get("type", String.class);
+
+        if ("ADMIN".equals(type)) {
+           return new ValidateResponse(
+                   true,
+                   UUID.fromString(claims.getSubject()),
+                   null,
+                   claims.get("role", String.class)
+           ) ;
+        }
+
         return new ValidateResponse(
                 true,
                 UUID.fromString(claims.getSubject()),

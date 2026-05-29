@@ -1,5 +1,9 @@
 package com.platform.billing.service;
 
+import com.platform.billing.domain.Plan;
+import com.platform.billing.domain.Subscription;
+import com.platform.billing.repository.PlanRepository;
+import com.platform.billing.repository.SubscriptionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +16,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,6 +29,8 @@ public class BillingEventConsumer {
 
     private final StringRedisTemplate redisTemplate;
     private final BillingService billingService;
+    private final PlanRepository planRepository;
+    private final SubscriptionRepository subscriptionRepository;
 
     @Value("${redis.streams.tenant-created-stream}")
     private String streamKey;
@@ -74,9 +81,20 @@ public class BillingEventConsumer {
 
             if ("TENANT_CREATED".equals(eventType)) {
                 UUID tenantId = UUID.fromString((String) data.get("tenantId"));
-                com.platform.billing.dto.CreateSubscriptionRequest req =
-                        new com.platform.billing.dto.CreateSubscriptionRequest(tenantId, "free");
-                billingService.create(req);
+
+                Plan freePlan = planRepository.findByNameAndActiveTrue("free")
+                        .orElseThrow(() -> new RuntimeException("Free plan not found"));
+
+                Subscription subscription = Subscription.builder()
+                        .tenantId(tenantId)
+                        .plan(freePlan)
+                        .status("ACTIVE")
+                        .currentPeriodStart(OffsetDateTime.now())
+                        .currentPeriodEnd(OffsetDateTime.now().plusYears(100))
+                        .cancelAtPeriodEnd(false)
+                        .build();
+
+                subscriptionRepository.save(subscription);
                 log.info("Free subscription created for tenant {}", tenantId);
             }
         } catch (Exception e) {

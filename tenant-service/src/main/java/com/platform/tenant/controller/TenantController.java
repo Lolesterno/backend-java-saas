@@ -80,6 +80,20 @@ public class TenantController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/all")
+    public ResponseEntity<List<TenantResponse>> getAll() {
+        return ResponseEntity.ok(tenantService.getAll());
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<Void> toggleStatus(
+            @PathVariable UUID id,
+            @RequestParam boolean active
+    ) {
+        tenantService.toggleStatus(id, active);
+        return ResponseEntity.noContent().build();
+    }
+
     private TenantResponse toResponse(com.platform.tenant.domain.Tenant t) {
         return new TenantResponse(t.getId(), t.getName(), t.getSlug(), t.getPlan(), t.isActive(), t.getOwnerId(), t.getCreatedAt());
     }

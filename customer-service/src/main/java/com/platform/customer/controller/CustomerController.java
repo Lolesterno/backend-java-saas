@@ -18,26 +18,26 @@ import java.util.UUID;
 public class CustomerController {
     private final CustomerService customerService;
 
-    @GetMapping("/customers")
+    @GetMapping("")
     public ResponseEntity<List<CustomerResponse>> list(
             @RequestParam(required = false) String search
     ) {
         return ResponseEntity.ok(customerService.list());
     }
 
-    @GetMapping("/customers/{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<CustomerResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(customerService.getById(id));
     }
 
-    @PostMapping("/customers")
+    @PostMapping("")
     public ResponseEntity<CustomerResponse> create(
             @Valid @RequestBody CreateCustomerRequest request
             ) {
         return ResponseEntity.ok(customerService.create(request));
     }
 
-    @PutMapping("/customers/{id}")
+    @PutMapping("/{id}")
     public ResponseEntity<CustomerResponse> update(
             @PathVariable UUID id,
             @RequestBody UpdateCustomerRequest request
@@ -45,19 +45,19 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.update(id, request));
     }
 
-    @PatchMapping("/customers/{id}/verify-license")
+    @PatchMapping("/{id}/verify-license")
     public ResponseEntity<Void> verifyLicense(@PathVariable UUID id) {
         customerService.verifyLicense(id);
         return ResponseEntity.noContent().build();
     }
 
-    @DeleteMapping("/customers/{id}")
+    @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         customerService.delete(id);
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/customers/count")
+    @GetMapping("/count")
     public ResponseEntity<Long> count() {
         return ResponseEntity.ok(customerService.count());
     }

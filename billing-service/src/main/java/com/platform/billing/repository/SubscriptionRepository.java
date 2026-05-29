@@ -8,4 +8,5 @@ import java.util.UUID;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
     Optional<Subscription> findByTenantId(UUID tenantId);
+    Optional<Subscription> findByTenantIdAndStatus(UUID tenantId, String status);
 }

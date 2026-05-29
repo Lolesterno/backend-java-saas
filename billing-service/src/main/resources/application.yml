@@ -20,6 +20,12 @@ spring:
 server:
   port: 8003
 
+platform:
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    public-key: ${STRIPE_PUBLIC_KEY:}
+    webhook-secret: ${WEBHOOK_SECRET_KEY:}
+
 redis:
   streams:
     consumer-group: billing-service-group

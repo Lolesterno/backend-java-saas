@@ -1,5 +1,6 @@
 package com.platform.auth.config;
 
+import com.platform.auth.repository.AdminUserRepository;
 import com.platform.auth.service.JwtService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -12,7 +13,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -27,6 +30,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final AdminUserRepository adminUserRepository;
     private final StringRedisTemplate redisTemplate;
 
     @Override
@@ -59,12 +63,22 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return;
         }
 
-        Claims claims =jwtService.validateAndParse(token);
+        Claims claims = jwtService.validateAndParse(token);
         String email = claims.get("email", String.class);
+        String type = claims.get("type", String.class);
+
+        UserDetails userDetails;
+
+        if ("ADMIN".equals(type)) {
+            userDetails = adminUserRepository.findByEmailAndActiveTrue(email)
+                    .orElseThrow(() -> new UsernameNotFoundException("Admin not found: " + email));
+        } else {
+            userDetails = userDetailsService.loadUserByUsername(email);
+        }
+
         log.info("JwtAuthFilter - Token valido para email: {}", email);
 
         if(email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            var userDetails = userDetailsService.loadUserByUsername(email);
             var auth = new UsernamePasswordAuthenticationToken(
                     userDetails,
                     null,
@@ -74,6 +88,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(auth);
             log.info("JwtAuthFilter - Autenticacion establecida para: {}", email);
         }
+
+
 
         filterChain.doFilter(request, response);
     }

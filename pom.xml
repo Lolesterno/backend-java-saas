@@ -21,6 +21,7 @@
         <module>customer-service</module>
         <module>booking-service</module>
         <module>meet-service</module>
+        <module>admin-service</module>
     </modules>
 
     <properties>

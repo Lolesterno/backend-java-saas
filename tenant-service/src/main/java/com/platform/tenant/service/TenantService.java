@@ -180,6 +180,19 @@ public class TenantService {
         return toResponse(tenant);
     }
 
+    @Transactional
+    public void toggleStatus(UUID id, boolean active) {
+        tenantRepository.findById(id).ifPresent(t -> {
+            t.setActive(active);
+            tenantRepository.save(t);
+        });
+    }
+
+    public List<TenantResponse> getAll() {
+        return tenantRepository.findAll()
+                .stream().map(this::toResponse).toList();
+    }
+
     private TenantResponse toResponse(Tenant t) {
         return new TenantResponse(t.getId(), t.getName(), t.getSlug(), t.getPlan(), t.isActive(), t.getOwnerId(), t.getCreatedAt());
     }

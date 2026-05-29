@@ -61,4 +61,19 @@ public class JwtService {
         }
     }
 
+    public String generateAdminToken(UUID adminId, String email, String role, String name) {
+        return Jwts.builder()
+                .subject(adminId.toString())
+                .claims(Map.of(
+                        "email", email,
+                        "role", role,
+                        "name", name,
+                        "type", "ADMIN"
+                ))
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + accessExpiration))
+                .signWith(key)
+                .compact();
+    }
+
 }

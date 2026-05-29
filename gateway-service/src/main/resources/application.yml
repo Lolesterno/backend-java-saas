@@ -61,6 +61,9 @@ booking-service:
 meet-service:
   url: ${MEET_SERVICE_URL:http://localhost:8008}
 
+admin-service:
+  url: ${ADMIN_SERVICE_URL:http://localhost:8009}
+
 management:
   endpoints:
     web:
