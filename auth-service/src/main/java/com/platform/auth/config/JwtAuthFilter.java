@@ -33,6 +33,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final AdminUserRepository adminUserRepository;
     private final StringRedisTemplate redisTemplate;
 
+    private static final List<String> SKIP_PATHS = List.of(
+         "/auth/login",
+         "auth/register",
+         "auth/refresh",
+         "auth/validate",
+         "admin/auth/login",
+         "/actuator"
+    );
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         String authHeader =request.getHeader("Authorization");
@@ -92,6 +101,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 
         filterChain.doFilter(request, response);
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getServletPath();
+        return SKIP_PATHS.stream().anyMatch(path::startsWith);
     }
 
 }

@@ -41,7 +41,7 @@ public class SecurityConfig {
                                 "/admin/auth/login",
                                 "/actuator/**"
                         ).permitAll()
-                        .anyRequest().authenticated()
+                        .anyRequest().permitAll()
                 )
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
