@@ -46,4 +46,12 @@ public class AvailabilityService {
         return bookingRepository.findConflictingBookings(tenantId, vehicleId, startDate, endDate)
                 .isEmpty();
     }
+
+    /** Igual que {@link #isAvailable(UUID, UUID, OffsetDateTime, OffsetDateTime)} pero ignorando una reserva (la que se edita). */
+    public boolean isAvailable(UUID tenantId, UUID vehicleId, OffsetDateTime startDate, OffsetDateTime endDate,
+                               UUID excludedBookingId) {
+        return bookingRepository.findConflictingBookings(tenantId, vehicleId, startDate, endDate)
+                .stream()
+                .allMatch(b -> b.getId() != null && b.getId().equals(excludedBookingId));
+    }
 }

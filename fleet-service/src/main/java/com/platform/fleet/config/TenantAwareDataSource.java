@@ -24,7 +24,7 @@ public class TenantAwareDataSource extends DelegatingDataSource {
 
     @Override
     public Connection getConnection(String username, String password) throws SQLException {
-        Connection connection = super.getConnection();
+        Connection connection = super.getConnection(username, password);
         setSearchPath(connection);
         return connection;
     }

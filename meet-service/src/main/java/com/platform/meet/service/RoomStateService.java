@@ -52,7 +52,9 @@ public class RoomStateService {
         if(roomId != null) {
             Set<String> room = roomSessions.get(roomId);
             if (room != null) room.remove(sessionId);
-            waitingRooms.getOrDefault(roomId, Set.of()).remove(sessionId);
+            // BUG-MEET-03: Set.of() es inmutable; una sala sin sala de espera lanzaba UnsupportedOperationException
+            Set<String> waiting = waitingRooms.get(roomId);
+            if (waiting != null) waiting.remove(sessionId);
         }
         sessions.remove(sessionId);
         sessionNames.remove(sessionId);
@@ -65,6 +67,11 @@ public class RoomStateService {
 
     public String getSessionName(String sessionId) {
         return sessionNames.getOrDefault(sessionId, "Anonimo");
+    }
+
+    /** Sala en la que está la sesión, o null. */
+    public String getSessionRoom(String sessionId) {
+        return sessionRoom.get(sessionId);
     }
 
     public String getSessionTenant(String sessionId) {

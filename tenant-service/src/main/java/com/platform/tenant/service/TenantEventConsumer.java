@@ -8,8 +8,8 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.EnableAsync;
+import com.platform.shared.error.ConflictException;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -19,7 +19,6 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-@EnableAsync
 @RequiredArgsConstructor
 public class TenantEventConsumer {
 
@@ -36,22 +35,41 @@ public class TenantEventConsumer {
     @Value("${redis.streams.consumer-name}")
     private String consumerName;
 
+    /** Intentos máximos de slug con sufijo numérico antes de descartar el evento. */
+    static final int MAX_SLUG_ATTEMPTS = 50;
+
+    private volatile Thread consumerThread;
+    private volatile boolean running = true;
+
     @EventListener(ApplicationReadyEvent.class)
     public void init() {
         try {
             redisTemplate.opsForStream().createGroup(streamKey, ReadOffset.from("0"), consumerGroup);
             log.info("Consumer group '{}' created for stream '{}'", consumerGroup, streamKey);
         } catch (Exception e) {
-            log.info("Costumer group '{}' already exists", consumerGroup);
+            log.info("Consumer group '{}' already exists", consumerGroup);
         }
-        startConsuming();
+        // Hilo propio: la auto-invocación de un método @Async no pasa por el proxy y
+        // el bucle bloqueaba el hilo que publica ApplicationReadyEvent (BUG-TEN-04).
+        consumerThread = Thread.ofPlatform()
+                .name("tenant-stream-consumer")
+                .daemon(true)
+                .start(this::startConsuming);
     }
 
-    @Async
+    @PreDestroy
+    public void stop() {
+        running = false;
+        Thread t = consumerThread;
+        if (t != null) {
+            t.interrupt();
+        }
+    }
+
     public void startConsuming() {
         log.info("Starting Redis Stream consumer fot '{}'", streamKey);
 
-        while (!Thread.currentThread().isInterrupted()) {
+        while (running && !Thread.currentThread().isInterrupted()) {
             try {
                 List<MapRecord<String, Object, Object>> messages = redisTemplate.opsForStream()
                         .read(Consumer.from(consumerGroup, consumerName),
@@ -65,6 +83,9 @@ public class TenantEventConsumer {
                     }
                 }
             } catch (Exception e) {
+                if (!running) {
+                    break;
+                }
                 log.error("Error consuming stream: {}", e.getMessage());
                 sleep(3000);
             }
@@ -81,28 +102,38 @@ public class TenantEventConsumer {
                String tenantId = (String) data.get("tenantId");
                String email = (String) data.get("email");
                String tenantName = email.split("@")[0];
-               String slug = tenantName.toLowerCase().replaceAll("[^a-z0-9]]", "-");
+               String slug = toSlug(tenantName);
 
+               UUID tenantUuid = UUID.fromString(tenantId);
+               UUID.fromString(userId); // datos inválidos: se descarta el evento en vez de reintentar (BUG-TEN-02)
+
+               // Solo un slug ocupado (ConflictException) provoca reintento con sufijo,
+               // y con un límite: cualquier otro error descarta el evento (BUG-TEN-02).
                String finalSlug = slug;
-               int i = 1;
-               while (true) {
+               for (int attempt = 1; ; attempt++) {
                    try {
-                       tenantService.createWithId(
-                               UUID.fromString(tenantId),
-                               tenantName,
-                               finalSlug,
-                               userId
-                       );
+                       tenantService.createWithId(tenantUuid, tenantName, finalSlug, userId);
                        log.info("Tenant created for user {} with id {} and slug '{}'", userId, tenantId, finalSlug);
                        break;
-                   } catch (IllegalArgumentException ex) {
-                       finalSlug = slug + "-" + i++;
+                   } catch (ConflictException ex) {
+                       if (attempt >= MAX_SLUG_ATTEMPTS) {
+                           throw ex;
+                       }
+                       finalSlug = slug + "-" + attempt;
                    }
                }
             }
         } catch (Exception e) {
             log.error("Error processing message {}: {}", message.getId(), e.getMessage());
         }
+    }
+
+    /** Slug válido para ^[a-z0-9-]+$ (BUG-TEN-01). */
+    static String toSlug(String value) {
+        String slug = value.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-+|-+$)", "");
+        return slug.isEmpty() ? "tenant" : slug;
     }
 
     private void sleep(long ms) {

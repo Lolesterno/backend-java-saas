@@ -11,8 +11,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.EnableAsync;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -23,7 +22,6 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-@EnableAsync
 @RequiredArgsConstructor
 public class BillingEventConsumer {
 
@@ -41,6 +39,9 @@ public class BillingEventConsumer {
     @Value("${redis.streams.consumer-name}")
     private String consumerName;
 
+    private volatile Thread consumerThread;
+    private volatile boolean running = true;
+
     @EventListener(ApplicationReadyEvent.class)
     public void init() {
         try {
@@ -49,13 +50,26 @@ public class BillingEventConsumer {
         } catch (Exception e) {
             log.info("Consumer group '{}' already exists", consumerGroup);
         }
-        startConsuming();
+        // Hilo propio: la auto-invocación de un método @Async no pasa por el proxy y
+        // el bucle bloqueaba el hilo que publica ApplicationReadyEvent (BUG-TEN-04).
+        consumerThread = Thread.ofPlatform()
+                .name("billing-stream-consumer")
+                .daemon(true)
+                .start(this::startConsuming);
     }
 
-    @Async
+    @PreDestroy
+    public void stop() {
+        running = false;
+        Thread t = consumerThread;
+        if (t != null) {
+            t.interrupt();
+        }
+    }
+
     public void startConsuming() {
         log.info("Starting Redis Stream consumer for '{}'", streamKey);
-        while (!Thread.currentThread().isInterrupted()) {
+        while (running && !Thread.currentThread().isInterrupted()) {
             try {
                 List<MapRecord<String, Object, Object>> messages = redisTemplate.opsForStream()
                         .read(Consumer.from(consumerGroup, consumerName),
@@ -68,6 +82,9 @@ public class BillingEventConsumer {
                     }
                 }
             } catch (Exception e) {
+                if (!running) {
+                    break;
+                }
                 log.error("Error consuming billing stream: {}", e.getMessage());
                 sleep(3000);
             }

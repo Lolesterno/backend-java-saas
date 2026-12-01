@@ -22,6 +22,10 @@ public class CustomerController {
     public ResponseEntity<List<CustomerResponse>> list(
             @RequestParam(required = false) String search
     ) {
+        // BUG-CUS-01: el parámetro search se ignoraba
+        if (search != null && !search.isBlank()) {
+            return ResponseEntity.ok(customerService.search(search.trim()));
+        }
         return ResponseEntity.ok(customerService.list());
     }
 

@@ -65,7 +65,7 @@ public class BookingService {
     @Transactional
     public BookingResponse create(CreateBookingRequest request, UUID createdBy) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
-
+        requireValidRange(request.startDate(), request.endDate()); // BUG-BOO-02
 
         if (!availabilityService.isAvailable(tenantId, request.vehicleId(),
                 request.startDate(), request.endDate())) {
@@ -109,8 +109,18 @@ public class BookingService {
             throw new ConflictException("Cannot update booking in status: " + booking.getStatus());
         }
 
-        if (request.startDate() != null) booking.setStartDate(request.startDate());
-        if (request.endDate() != null) booking.setEndDate(request.endDate());
+        OffsetDateTime newStart = request.startDate() != null ? request.startDate() : booking.getStartDate();
+        OffsetDateTime newEnd = request.endDate() != null ? request.endDate() : booking.getEndDate();
+        boolean datesChanged = !newStart.isEqual(booking.getStartDate()) || !newEnd.isEqual(booking.getEndDate());
+        if (datesChanged) {
+            // BUG-BOO-01: al mover las fechas hay que volver a comprobar solapes (sin contar esta reserva)
+            requireValidRange(newStart, newEnd);
+            if (!availabilityService.isAvailable(tenantId, booking.getVehicleId(), newStart, newEnd, booking.getId())) {
+                throw new ConflictException("Vehicle is not available for the requested dates");
+            }
+            booking.setStartDate(newStart);
+            booking.setEndDate(newEnd);
+        }
         if (request.pickupLocation() != null) booking.setPickupLocation(request.pickupLocation());
         if (request.returnLocation() != null) booking.setReturnLocation(request.returnLocation());
         if (request.totalAmount() != null) booking.setTotalAmount(request.totalAmount());
@@ -120,6 +130,12 @@ public class BookingService {
 
         bookingRepository.save(booking);
         return toResponse(booking);
+    }
+
+    private static void requireValidRange(OffsetDateTime start, OffsetDateTime end) {
+        if (!end.isAfter(start)) {
+            throw new IllegalArgumentException("End date must be after start date");
+        }
     }
 
     @Transactional

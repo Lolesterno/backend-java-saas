@@ -97,12 +97,15 @@ public class AdminService {
     }
 
     public Map<String, Object> updatePlan(String planId, PlanUpdateRequest request) {
-        Map<String, Object> updates = Map.of(
-                "priceMonthly", request.priceMonthly(),
-                "priceYearly", request.priceYearly(),
-                "maxMembers", request.maxMembers(),
-                "maxApiKeys", request.maxApiKeys()
-        );
+        // BUG-ADM-03: Map.of no admite null; solo se envían los campos informados
+        Map<String, Object> updates = new java.util.LinkedHashMap<>();
+        if (request.priceMonthly() != null) updates.put("priceMonthly", request.priceMonthly());
+        if (request.priceYearly() != null) updates.put("priceYearly", request.priceYearly());
+        if (request.maxMembers() != null) updates.put("maxMembers", request.maxMembers());
+        if (request.maxApiKeys() != null) updates.put("maxApiKeys", request.maxApiKeys());
+        if (updates.isEmpty()) {
+            throw new IllegalArgumentException("At least one field must be provided");
+        }
         Map<String, Object> result = billingClient.updatePlan(planId, updates);
         if (result == null) throw new RuntimeException("Failed to update plan");
         return result;

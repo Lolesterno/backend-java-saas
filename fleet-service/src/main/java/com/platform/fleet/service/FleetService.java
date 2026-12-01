@@ -135,13 +135,16 @@ public class FleetService {
     }
 
     public List<PricingResponse> listPricing(UUID vehicleId) {
+        UUID tenantId = requireOwnedVehicle(vehicleId);
         return pricingRepository.findAllByVehicleIdAndActiveTrue(vehicleId)
-                .stream().map(this::toPricingResponse).toList();
+                .stream()
+                .filter(p -> p.getTenantId() == null || p.getTenantId().equals(tenantId))
+                .map(this::toPricingResponse).toList();
     }
 
     @Transactional
     public PricingResponse addPricing(UUID vehicleId, PricingRequest request) {
-        UUID tenantId = UUID.fromString(TenantContext.getTenantId());
+        UUID tenantId = requireOwnedVehicle(vehicleId);
         VehiclePricing pricing = VehiclePricing.builder()
                 .vehicleId(vehicleId)
                 .tenantId(tenantId)
@@ -156,7 +159,9 @@ public class FleetService {
 
     @Transactional
     public void removePricing(UUID pricingId) {
+        UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         pricingRepository.findById(pricingId)
+                .filter(p -> tenantId.equals(p.getTenantId()))
                 .ifPresent(p -> {
                     p.setActive(false);
                     pricingRepository.save(p);
@@ -172,6 +177,12 @@ public class FleetService {
     @Transactional
     public SeasonResponse createSeason(SeasonRequest request) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
+        if (request.endDate().isBefore(request.startDate())) {
+            throw new IllegalArgumentException("endDate must not be before startDate");
+        }
+        if (request.multiplier().signum() <= 0) {
+            throw new IllegalArgumentException("multiplier must be greater than zero");
+        }
         PricingSeason season = PricingSeason.builder()
                 .tenantId(tenantId)
                 .name(request.name())
@@ -186,10 +197,22 @@ public class FleetService {
 
     @Transactional
     public void deleteSeason(UUID id) {
-        seasonRepository.findById(id).ifPresent(s -> {
+        UUID tenantId = UUID.fromString(TenantContext.getTenantId());
+        seasonRepository.findById(id)
+                .filter(s -> tenantId.equals(s.getTenantId()))
+                .ifPresent(s -> {
             s.setActive(false);
             seasonRepository.save(s);
         });
+    }
+
+    /** Comprueba que el vehículo es del tenant actual (BUG-FLE-01) y devuelve el tenant. */
+    private UUID requireOwnedVehicle(UUID vehicleId) {
+        UUID tenantId = UUID.fromString(TenantContext.getTenantId());
+        vehicleRepository.findById(vehicleId)
+                .filter(v -> tenantId.equals(v.getTenantId()))
+                .orElseThrow(() -> new NotFoundException("Vehicle not found: " + vehicleId));
+        return tenantId;
     }
 
     private VehicleResponse toResponse(Vehicle v) {

@@ -12,6 +12,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.util.Map;
+import com.platform.shared.tenant.TenantIds;
 import java.util.UUID;
 
 @Slf4j
@@ -52,6 +53,12 @@ public class SignalingHandler extends TextWebSocketHandler {
         String tenantId = msg.getTenantId();
         boolean isHost = msg.getPayload() instanceof Map<?,?> m &&
                 Boolean.TRUE.equals(m.get("isHost"));
+
+        // BUG-MEET-06: sin tenant válido registerSession lanzaba NPE
+        if (!TenantIds.isValid(tenantId)) {
+            send(session, MeetMessage.error("A valid tenantId is required"));
+            return;
+        }
 
         roomState.registerSession(session, name, tenantId);
 
@@ -116,6 +123,7 @@ public class SignalingHandler extends TextWebSocketHandler {
         WebSocketSession targetSession = roomState.getSession(targetSessionId);
         if (targetSession == null || !targetSession.isOpen()) {
             send(session, MeetMessage.error("Participant not found"));
+            return; // BUG-MEET-04
         }
 
         roomState.removeFromWaiting(roomId, targetSessionId);
@@ -252,23 +260,23 @@ public class SignalingHandler extends TextWebSocketHandler {
         String name = roomState.getSessionName(sessionId);
         String tenantId = roomState.getSessionTenant(sessionId);
 
-        roomState.getRoomSessions("").forEach(roomId -> {
-            if (roomState.getRoomSessions(roomId).contains(sessionId)) {
-                try {
-                    roomService.removeParticipant(UUID.fromString(roomId), tenantId, name);
-                } catch (Exception e) {
-                    log.error("Failed to remove participant from DB: {}", e.getMessage());
-                }
-
-                broadcastToRoom(roomId, MeetMessage.builder()
-                        .type(MeetMessage.Type.PARTICIPANT_LEFT)
-                        .roomId(roomId)
-                        .senderId(sessionId)
-                        .senderName(name)
-                        .timestamp(System.currentTimeMillis())
-                        .build(), sessionId);
+        // BUG-MEET-05: se iteraba getRoomSessions("") (siempre vacío) y nunca se avisaba la salida
+        String roomId = roomState.getSessionRoom(sessionId);
+        if (roomId != null && roomState.getRoomSessions(roomId).contains(sessionId)) {
+            try {
+                roomService.removeParticipant(UUID.fromString(roomId), tenantId, name);
+            } catch (Exception e) {
+                log.error("Failed to remove participant from DB: {}", e.getMessage());
             }
-        });
+
+            broadcastToRoom(roomId, MeetMessage.builder()
+                    .type(MeetMessage.Type.PARTICIPANT_LEFT)
+                    .roomId(roomId)
+                    .senderId(sessionId)
+                    .senderName(name)
+                    .timestamp(System.currentTimeMillis())
+                    .build(), sessionId);
+        }
 
         roomState.removeSession(sessionId);
         log.info("WebSocket disconnected: {} ({})", sessionId, name);

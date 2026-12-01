@@ -19,7 +19,7 @@ public class BookingController {
 
     private final BookingService bookingService;
 
-    @GetMapping("/")
+    @GetMapping({"", "/"})
     public ResponseEntity<List<BookingResponse>> list(
             @RequestParam(required = false) String status) {
         return ResponseEntity.ok(bookingService.list(status));
@@ -47,7 +47,7 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.getByDateRange(from, to));
     }
 
-    @PostMapping("/")
+    @PostMapping({"", "/"})
     public ResponseEntity<BookingResponse> create(
             @Valid @RequestBody CreateBookingRequest request,
             @RequestHeader(value = "X-User-Id", required = false) UUID userId) {

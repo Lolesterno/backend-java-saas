@@ -32,42 +32,8 @@ public class TenantService {
 
     @Transactional
     public TenantResponse create(CreateTenantRequest request) {
-        if(tenantRepository.existsBySlug(request.slug())) {
-            throw new ConflictException("Slug already in use: " + request.slug());
-        }
-
-        Tenant tenant = Tenant.builder()
-                .name(request.name())
-                .slug(request.slug())
-                .ownerId(UUID.fromString(request.ownerId()))
-                .build();
-        tenantRepository.save(tenant);
-
-        TenantBranding branding = TenantBranding.builder()
-                .tenantId(tenant.getId())
-                .displayName(request.name())
-                .build();
-        brandingRepository.save(branding);
-
-        TenantMember member = TenantMember.builder()
-                .tenantId(tenant.getId())
-                .userId(UUID.fromString(request.ownerId()))
-                .role("OWNER")
-                .joinedAt(OffsetDateTime.now())
-                .build();
-
-        memberRepository.save(member);
-
-        redisTemplate.opsForStream().add(
-                "stream:tenant:created",
-                Map.of(
-                        "eventType", "TENANT_CREATED",
-                        "tenantId", tenant.getId().toString(),
-                        "ownerId", tenant.getOwnerId().toString()
-                )
-        );
-
-        return toResponse(tenant);
+        // Mismo flujo que el alta por evento: incluye el aprovisionamiento del schema (BUG-TEN-03)
+        return createWithId(UUID.randomUUID(), request.name(), request.slug(), request.ownerId());
     }
 
     public TenantResponse getById(UUID id) {
