@@ -40,4 +40,7 @@ build/
 ### Mac OS ###
 .DS_Store
 
-.env.local
+# Variables de entorno y secretos locales (nunca se versionan)
+.env
+.env.*
+!.env.example

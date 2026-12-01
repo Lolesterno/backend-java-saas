@@ -1,5 +1,8 @@
 package com.platform.booking.service;
 
+import com.platform.shared.error.ConflictException;
+import com.platform.shared.error.NotFoundException;
+
 import com.platform.booking.config.TenantContext;
 import com.platform.booking.domain.Booking;
 import com.platform.booking.dto.*;
@@ -36,7 +39,7 @@ public class BookingService {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         return bookingRepository.findByIdAndTenantId(id, tenantId)
                 .map(this::toResponse)
-                .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Booking not found: " + id));
     }
 
     public List<BookingResponse> getByVehicle(UUID vehicleId) {
@@ -66,7 +69,7 @@ public class BookingService {
 
         if (!availabilityService.isAvailable(tenantId, request.vehicleId(),
                 request.startDate(), request.endDate())) {
-            throw new IllegalArgumentException("Vehicle is not available for the requested dates");
+            throw new ConflictException("Vehicle is not available for the requested dates");
         }
 
         Booking booking = Booking.builder()
@@ -100,10 +103,10 @@ public class BookingService {
     public BookingResponse update(UUID id, UpdateBookingRequest request) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Booking booking = bookingRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Booking not found: " + id));
 
         if (!List.of("PENDING", "CONFIRMED").contains(booking.getStatus())) {
-            throw new IllegalArgumentException("Cannot update booking in status: " + booking.getStatus());
+            throw new ConflictException("Cannot update booking in status: " + booking.getStatus());
         }
 
         if (request.startDate() != null) booking.setStartDate(request.startDate());
@@ -123,7 +126,7 @@ public class BookingService {
     public BookingResponse updateStatus(UUID id, String newStatus) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Booking booking = bookingRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Booking not found: " + id));
 
         validateStatusTransition(booking.getStatus(), newStatus);
         booking.setStatus(newStatus);
@@ -138,7 +141,7 @@ public class BookingService {
     public BookingResponse updatePayment(UUID id, UpdatePaymentRequest request) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Booking booking = bookingRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Booking not found: " + id));
 
         booking.setTransactionId(request.transactionId());
         booking.setPaymentStatus(request.paymentStatus());
@@ -175,7 +178,7 @@ public class BookingService {
 
         List<String> validNext = allowed.getOrDefault(current, List.of());
         if (!validNext.contains(next)) {
-            throw new IllegalArgumentException(
+            throw new ConflictException(
                     "Invalid status transition: " + current + " → " + next +
                             ". Allowed: " + validNext
             );

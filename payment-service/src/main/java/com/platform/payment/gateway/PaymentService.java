@@ -1,10 +1,14 @@
 package com.platform.payment.gateway;
 
+import com.platform.shared.error.ConflictException;
+
 import com.platform.payment.config.TenantContext;
 import com.platform.payment.dto.ChargeResponse;
 import com.platform.payment.dto.PaymentIntentRequest;
 import com.platform.payment.dto.PaymentIntentResponse;
 import com.platform.payment.dto.TransactionResponse;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -26,37 +30,72 @@ public class PaymentService {
     private final StringRedisTemplate redisTemplate;
     private final JdbcTemplate jdbcTemplate;
 
+    private static final String IN_PROGRESS = "IN_PROGRESS";
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
     // Payment Intent
 
     public PaymentIntentResponse createPaymentIntent(PaymentIntentRequest request) {
         String tenantId = TenantContext.getTenantId();
         String schema = TenantContext.getSchema();
 
-        if (request.idempotencyKey() != null) {
-           String key = "idempotency:pi:" + tenantId + ":" + request.idempotencyKey();
-           Boolean isNew = redisTemplate.opsForValue().setIfAbsent(key, "1", 24, TimeUnit.HOURS);
-           if (Boolean.FALSE.equals(isNew)) {
-               log.info("Duplicate PaymentIntent request: {}", request.idempotencyKey());
-           }
+        String idempotencyKey = request.idempotencyKey() != null
+                ? "idempotency:pi:" + tenantId + ":" + request.idempotencyKey()
+                : null;
+
+        if (idempotencyKey != null) {
+            Boolean isNew = redisTemplate.opsForValue().setIfAbsent(idempotencyKey, IN_PROGRESS, 24, TimeUnit.HOURS);
+            if (Boolean.FALSE.equals(isNew)) {
+                // Reintento o doble clic: se devuelve el mismo PaymentIntent, nunca uno nuevo (BUG-PAY-02)
+                log.info("Duplicate PaymentIntent request: {}", request.idempotencyKey());
+                return previousResponse(idempotencyKey);
+            }
         }
 
-        PaymentGateway gateway = gatewayFactory.getGateway();
-        PaymentIntentResponse response = gateway.createPaymentIntent(request);
+        PaymentIntentResponse response;
+        try {
+            PaymentGateway gateway = gatewayFactory.getGateway();
+            response = gateway.createPaymentIntent(request);
 
-        jdbcTemplate.update(
-                "INSERT INTO " + schema + ".transactions " +
-                        "(id, tenant_id, amount, currency, status, response_code, " +
-                        "response_message, idempotency_key, description, created_at, updated_at) " +
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                UUID.randomUUID(), UUID.fromString(tenantId),
-                request.amount(), request.currency(),
-                "PENDING", response.paymentIntentId(),
-                "PaymentIntent created", request.idempotencyKey(),
-                request.description(), OffsetDateTime.now(), OffsetDateTime.now()
-        );
+            jdbcTemplate.update(
+                    "INSERT INTO " + schema + ".transactions " +
+                            "(id, tenant_id, amount, currency, status, response_code, " +
+                            "response_message, idempotency_key, description, created_at, updated_at) " +
+                            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    UUID.randomUUID(), UUID.fromString(tenantId),
+                    request.amount(), request.currency(),
+                    "PENDING", response.paymentIntentId(),
+                    "PaymentIntent created", request.idempotencyKey(),
+                    request.description(), OffsetDateTime.now(), OffsetDateTime.now()
+            );
+        } catch (RuntimeException e) {
+            // Si falla, se libera la clave para que el cliente pueda reintentar
+            if (idempotencyKey != null) redisTemplate.delete(idempotencyKey);
+            throw e;
+        }
+
+        if (idempotencyKey != null) {
+            try {
+                redisTemplate.opsForValue().set(idempotencyKey, MAPPER.writeValueAsString(response), 24, TimeUnit.HOURS);
+            } catch (JsonProcessingException e) {
+                log.error("Could not store idempotent response: {}", e.getMessage());
+            }
+        }
 
         log.info("PaymentIntent created for tenant {}: {}", tenantId, response.paymentIntentId());
         return response;
+    }
+
+    private PaymentIntentResponse previousResponse(String idempotencyKey) {
+        String stored = redisTemplate.opsForValue().get(idempotencyKey);
+        if (stored == null || IN_PROGRESS.equals(stored)) {
+            throw new ConflictException("A payment with this idempotency key is already being processed");
+        }
+        try {
+            return MAPPER.readValue(stored, PaymentIntentResponse.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Corrupted idempotency record", e);
+        }
     }
 
     // Confirmacion del pago

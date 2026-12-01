@@ -1,5 +1,8 @@
 package com.platform.fleet.service;
 
+import com.platform.shared.error.ConflictException;
+import com.platform.shared.error.NotFoundException;
+
 import com.platform.fleet.config.TenantContext;
 import com.platform.fleet.domain.PricingSeason;
 import com.platform.fleet.domain.Vehicle;
@@ -40,7 +43,7 @@ public class FleetService {
         return vehicleRepository.findById(id)
                 .filter(v -> v.getTenantId().equals(tenantId))
                 .map(this::toResponse)
-                .orElseThrow(() -> new IllegalArgumentException("Vehicle not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Vehicle not found: " + id));
     }
 
     @Transactional
@@ -48,7 +51,7 @@ public class FleetService {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
 
         if (vehicleRepository.existsByPlateAndTenantId(request.plate(), tenantId)) {
-            throw new IllegalArgumentException("Plate already registered: " + request.plate());
+            throw new ConflictException("Plate already registered: " + request.plate());
         }
 
         Vehicle vehicle = Vehicle.builder()
@@ -83,7 +86,7 @@ public class FleetService {
 
         Vehicle vehicle = vehicleRepository.findById(id)
                 .filter(v -> v.getTenantId().equals(tenantId))
-                .orElseThrow(() -> new IllegalArgumentException("Vehicle not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Vehicle not found: " + id));
 
         if (request.brand() != null) vehicle.setBrand(request.brand());
         if (request.model() != null) vehicle.setModel(request.model());
@@ -109,7 +112,7 @@ public class FleetService {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Vehicle vehicle =vehicleRepository.findById(id)
                 .filter(v -> v.getTenantId().equals(tenantId))
-                .orElseThrow(() -> new IllegalArgumentException("Vehicle not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Vehicle not found: " + id));
 
         vehicle.setStatus(status);
         vehicleRepository.save(vehicle);
@@ -121,7 +124,7 @@ public class FleetService {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Vehicle vehicle = vehicleRepository.findById(id)
                 .filter(v -> v.getTenantId().equals(tenantId))
-                .orElseThrow(() -> new IllegalArgumentException("Vehicle not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Vehicle not found: " + id));
         vehicle.setStatus("INACTIVE");
         vehicleRepository.save(vehicle);
     }

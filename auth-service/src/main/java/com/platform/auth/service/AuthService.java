@@ -1,5 +1,8 @@
 package com.platform.auth.service;
 
+import com.platform.shared.error.ConflictException;
+import com.platform.shared.error.UnauthorizedException;
+
 import com.platform.auth.domain.RefreshToken;
 import com.platform.auth.domain.User;
 import com.platform.auth.dto.*;
@@ -50,7 +53,7 @@ public class AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Email already registered");
+            throw new ConflictException("Email already registered");
         }
 
         User user = User.builder()
@@ -90,10 +93,10 @@ public class AuthService {
         String tokenHash = hash(request.refreshToken());
         RefreshToken stored = refreshTokenRepository
                 .findByTokenHashAndRevokedFalse(tokenHash)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid refresh Token"));
+                .orElseThrow(() -> new UnauthorizedException("Invalid refresh Token"));
 
         if(stored.isExpired()) {
-            throw new IllegalArgumentException("Refresh Token Expired");
+            throw new UnauthorizedException("Refresh Token Expired");
         }
 
         stored.setRevoked(true);
@@ -115,11 +118,11 @@ public class AuthService {
 
     public ValidateResponse validate(String token) {
         if(!jwtService.isValid(token)) {
-            return new ValidateResponse(false, null, null, null);
+            return ValidateResponse.invalid();
         }
         String blackListKey = "blacklist:" + token;
-        if(redisTemplate.hasKey(blackListKey)) {
-            return new ValidateResponse(false, null, null, null);
+        if(Boolean.TRUE.equals(redisTemplate.hasKey(blackListKey))) {
+            return ValidateResponse.invalid();
         }
 
         var claims = jwtService.validateAndParse(token);
@@ -130,7 +133,8 @@ public class AuthService {
                    true,
                    UUID.fromString(claims.getSubject()),
                    null,
-                   claims.get("role", String.class)
+                   claims.get("role", String.class),
+                   "ADMIN"
            ) ;
         }
 
@@ -138,7 +142,8 @@ public class AuthService {
                 true,
                 UUID.fromString(claims.getSubject()),
                 UUID.fromString(claims.get("tenantId", String.class)),
-                claims.get("role", String.class)
+                claims.get("role", String.class),
+                "USER"
         );
     }
 
@@ -150,7 +155,7 @@ public class AuthService {
         String rawRefresh = generateSecureToken();
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
-                .tokenHash(rawRefresh)
+                .tokenHash(hash(rawRefresh)) // se guarda el hash; refresh() busca por hash (BUG-AUTH-01)
                 .expiresAt(OffsetDateTime.now().plusSeconds(refreshExpirationSeconds))
                 .revoked(false)
                 .build();

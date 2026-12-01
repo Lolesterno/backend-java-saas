@@ -1,5 +1,8 @@
 package com.platform.tenant.service;
 
+import com.platform.shared.error.ConflictException;
+import com.platform.shared.error.NotFoundException;
+
 import com.platform.tenant.domain.Tenant;
 import com.platform.tenant.domain.TenantBranding;
 import com.platform.tenant.domain.TenantMember;
@@ -30,7 +33,7 @@ public class TenantService {
     @Transactional
     public TenantResponse create(CreateTenantRequest request) {
         if(tenantRepository.existsBySlug(request.slug())) {
-            throw new IllegalArgumentException("Slug already in use: " + request.slug());
+            throw new ConflictException("Slug already in use: " + request.slug());
         }
 
         Tenant tenant = Tenant.builder()
@@ -70,13 +73,13 @@ public class TenantService {
     public TenantResponse getById(UUID id) {
         return tenantRepository.findById(id)
                 .map(this::toResponse)
-                .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Tenant not found: " + id));
     }
 
     @Transactional
     public TenantResponse update(UUID id, CreateTenantRequest request) {
         Tenant tenant = tenantRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Tenant not found: " + id));
 
         tenant.setName(request.name());
         tenantRepository.save(tenant);
@@ -86,7 +89,7 @@ public class TenantService {
     public BrandingResponse getBranding(UUID tenantId) {
         return brandingRepository.findByTenantId(tenantId)
                 .map(this::toBrandingResponse)
-                .orElseThrow(() -> new IllegalArgumentException("Branding not found for tenant: " + tenantId));
+                .orElseThrow(() -> new NotFoundException("Branding not found for tenant: " + tenantId));
     }
 
     @Transactional
@@ -114,7 +117,7 @@ public class TenantService {
     public MemberResponse addMember(UUID tenantId, InviteMemberRequest request) {
         UUID userId = UUID.fromString(request.userId());
         if (memberRepository.existsByTenantIdAndUserId(tenantId, userId)) {
-            throw new IllegalArgumentException("User is already member of this tenant");
+            throw new ConflictException("User is already member of this tenant");
         }
 
         TenantMember member = TenantMember.builder()
@@ -130,7 +133,7 @@ public class TenantService {
     @Transactional
     public void removeMember(UUID tenantId, UUID userId) {
         TenantMember member = memberRepository.findByTenantIdAndUserId(tenantId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Member not found"));
+                .orElseThrow(() -> new NotFoundException("Member not found"));
 
         member.setActive(false);
         memberRepository.save(member);
@@ -139,7 +142,7 @@ public class TenantService {
     @Transactional
     public TenantResponse createWithId(UUID tenantId, String name, String slug, String ownerId) {
         if (tenantRepository.existsBySlug(slug)) {
-            throw new IllegalArgumentException("Slug already in use: " + slug);
+            throw new ConflictException("Slug already in use: " + slug);
         }
 
         Tenant tenant = Tenant.builder()

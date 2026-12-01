@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -35,10 +36,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private static final List<String> SKIP_PATHS = List.of(
          "/auth/login",
-         "auth/register",
-         "auth/refresh",
-         "auth/validate",
-         "admin/auth/login",
+         "/auth/register",
+         "/auth/refresh",
+         "/auth/validate",
+         "/admin/auth/login",
          "/actuator"
     );
 
@@ -77,22 +78,32 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String type = claims.get("type", String.class);
 
         UserDetails userDetails;
+        boolean platformAdmin = "ADMIN".equals(type);
 
-        if ("ADMIN".equals(type)) {
-            userDetails = adminUserRepository.findByEmailAndActiveTrue(email)
-                    .orElseThrow(() -> new UsernameNotFoundException("Admin not found: " + email));
-        } else {
-            userDetails = userDetailsService.loadUserByUsername(email);
+        try {
+            if (platformAdmin) {
+                userDetails = adminUserRepository.findByEmailAndActiveTrue(email)
+                        .orElseThrow(() -> new UsernameNotFoundException("Admin not found: " + email));
+            } else {
+                userDetails = userDetailsService.loadUserByUsername(email);
+            }
+        } catch (UsernameNotFoundException e) {
+            // Token firmado pero de un usuario/admin borrado o desactivado: se trata como no autenticado (401)
+            log.warn("JwtAuthFilter - Principal no encontrado o inactivo: {}", email);
+            filterChain.doFilter(request, response);
+            return;
         }
 
         log.info("JwtAuthFilter - Token valido para email: {}", email);
 
         if(email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            var auth = new UsernamePasswordAuthenticationToken(
-                    userDetails,
-                    null,
-                    List.of(new SimpleGrantedAuthority("ROLE_" + claims.get("role", String.class)))
-            );
+            List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + claims.get("role", String.class)));
+            if (platformAdmin) {
+                // Distingue a los admins de plataforma de un usuario de tenant con rol "ADMIN"
+                authorities.add(new SimpleGrantedAuthority(SecurityConfig.PLATFORM_ADMIN));
+            }
+            var auth = new UsernamePasswordAuthenticationToken(userDetails, null, authorities);
             auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(auth);
             log.info("JwtAuthFilter - Autenticacion establecida para: {}", email);

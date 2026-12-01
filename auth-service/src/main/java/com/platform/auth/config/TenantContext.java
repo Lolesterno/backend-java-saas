@@ -1,5 +1,7 @@
 package com.platform.auth.config;
 
+import com.platform.shared.tenant.TenantIds;
+
 public class TenantContext {
 
     private static final ThreadLocal<String> CURRENT_SCHEMA = new ThreadLocal<>();
@@ -17,7 +19,7 @@ public class TenantContext {
     }
 
     public static String buildSchemaName(String tenantId) {
-        return "tenant_" + tenantId.replace("-", "_");
+        return TenantIds.schemaName(tenantId);
     }
 
 }

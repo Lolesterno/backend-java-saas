@@ -72,8 +72,10 @@ public class BillingClient {
         try {
             webClientBuilder.build()
                     .post()
-                    .uri(billingServiceUrl + "/billing/activate" + "?paymentIntentId=admin-override&planName=" + planName)
-                    .header("X-Tenant-Id", tenantId)
+                    // Endpoint de override sin pago: /billing/activate exige un PaymentIntent real (BUG-BIL-01)
+                    .uri(billingServiceUrl + "/billing/admin/subscriptions/{tenantId}/override?planName={planName}",
+                            tenantId, planName)
+                    .header("X-User-Type", "ADMIN")
                     .retrieve()
                     .bodyToMono(Void.class)
                     .block();

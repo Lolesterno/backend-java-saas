@@ -76,28 +76,31 @@ public class SignalingHandler extends TextWebSocketHandler {
            return;
         }
 
+        // La sala ya existe: cualquiera que llegue (aunque diga ser host) espera a que el host lo admita.
+        // Antes la condición estaba invertida y el invitado no recibía nada (BUG-MEET-02).
         if (isHost) {
-            roomState.joinRoom(roomId, session.getId());
-            send(session, MeetMessage.builder()
-                    .type(MeetMessage.Type.WAITING)
+            log.warn("Session {} claimed host on existing room {}; treated as guest", session.getId(), roomId);
+        }
+        roomState.addToWaiting(roomId, session.getId());
+        send(session, MeetMessage.builder()
+                .type(MeetMessage.Type.WAITING)
+                .roomId(roomId)
+                .message("Esperando a ser admitido...")
+                .timestamp(System.currentTimeMillis())
+                .build()
+        );
+
+        String hostSessionId = roomState.getHostSession(roomId);
+        WebSocketSession hostSession = hostSessionId != null ? roomState.getSession(hostSessionId) : null;
+        if (hostSession != null && hostSession.isOpen()) {
+            send(hostSession, MeetMessage.builder()
+                    .type(MeetMessage.Type.KNOCK)
                     .roomId(roomId)
-                    .message("Esperando a ser admitido...")
+                    .senderId(session.getId())
+                    .senderName(name)
                     .timestamp(System.currentTimeMillis())
                     .build()
             );
-
-            String hostSessionId = roomState.getHostSession(roomId);
-            WebSocketSession hostSession = roomState.getSession(hostSessionId);
-            if (hostSession != null && hostSession.isOpen()) {
-                send(hostSession, MeetMessage.builder()
-                        .type(MeetMessage.Type.KNOCK)
-                        .roomId(roomId)
-                        .senderId(session.getId())
-                        .senderName(name)
-                        .timestamp(System.currentTimeMillis())
-                        .build()
-                );
-            }
         }
     }
 

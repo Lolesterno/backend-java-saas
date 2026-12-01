@@ -2,6 +2,7 @@ package com.platform.auth.controller;
 
 import com.platform.auth.domain.User;
 import com.platform.auth.dto.*;
+import com.platform.auth.service.ApiKeyService;
 import com.platform.auth.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -9,12 +10,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
+    private final ApiKeyService apiKeyService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -47,6 +51,15 @@ public class AuthController {
     ) {
 
         return ResponseEntity.ok(authService.validate(extractToken(authHeader)));
+    }
+
+    /** Usado por el gateway para autenticar integraciones que envían X-API-Key (BUG-GW-03). */
+    @GetMapping("/validate-api-key")
+    public ResponseEntity<ValidateResponse> validateApiKey(
+            @RequestHeader("X-API-Key") String apiKey,
+            @RequestHeader("X-Tenant-Id") UUID tenantId
+    ) {
+        return ResponseEntity.ok(apiKeyService.validate(apiKey, tenantId));
     }
 
     private String extractToken(String authHeader) {

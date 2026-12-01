@@ -8,10 +8,11 @@ spring:
             - Path=/api/v1/auth/**
           filters:
             - StripPrefix=2
+        # Debe ir antes que admin-service y ser más específica (BUG-GW-05)
         - id: admin-auth
           uri: ${AUTH_SERVICE_URL:http://localhost:8001}
           predicates:
-            - Path=/api/v1/admin/**
+            - Path=/api/v1/admin/auth/**
           filters:
             - StripPrefix=2
         - id: tenant-service

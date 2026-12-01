@@ -1,5 +1,8 @@
 package com.platform.customer.service;
 
+import com.platform.shared.error.ConflictException;
+import com.platform.shared.error.NotFoundException;
+
 import com.platform.customer.config.TenantContext;
 import com.platform.customer.domain.Customer;
 import com.platform.customer.dto.CreateCustomerRequest;
@@ -39,7 +42,7 @@ public class CustomerService {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         return customerRepository.findByIdAndTenantId(id, tenantId)
                 .map(this::toResponse)
-                .orElseThrow(() -> new IllegalArgumentException("Customer not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Customer not found: " + id));
     }
 
     @Transactional
@@ -47,11 +50,11 @@ public class CustomerService {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
 
         if (customerRepository.existsByEmailAndTenantId(request.email(), tenantId)) {
-            throw new IllegalArgumentException("Email already registered: " + request.email());
+            throw new ConflictException("Email already registered: " + request.email());
         }
 
         if (customerRepository.existsByDocumentNumberAndTenantId(request.documentNumber(), tenantId)) {
-            throw new IllegalArgumentException("Document already registered: " + request.documentNumber());
+            throw new ConflictException("Document already registered: " + request.documentNumber());
         }
 
         Customer customer = Customer.builder()
@@ -77,7 +80,7 @@ public class CustomerService {
     public CustomerResponse update(UUID id, UpdateCustomerRequest request) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Customer customer = customerRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Customer not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Customer not found: " + id));
 
         if (request.firstName() != null) customer.setFirstName(request.firstName());
         if (request.lastName() != null) customer.setLastName(request.lastName());
@@ -96,7 +99,7 @@ public class CustomerService {
     public void verifyLicense(UUID id) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Customer customer = customerRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Customer not found: " + id));
+                .orElseThrow(() -> new NotFoundException("Customer not found: " + id));
 
         customer.setLicenseVerified(true);
         customerRepository.save(customer);
@@ -107,7 +110,7 @@ public class CustomerService {
     public void delete(UUID id) {
         UUID tenantId = UUID.fromString(TenantContext.getTenantId());
         Customer customer = customerRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Customer not found" + id));
+                .orElseThrow(() -> new NotFoundException("Customer not found" + id));
 
         customer.setActive(false);
         customerRepository.save(customer);

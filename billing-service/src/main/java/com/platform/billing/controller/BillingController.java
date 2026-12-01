@@ -4,8 +4,10 @@ import com.platform.billing.dto.*;
 import com.platform.billing.service.BillingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -49,6 +51,19 @@ public class BillingController {
         return ResponseEntity.ok(billingService.activatePlan(
                 UUID.fromString(tenantId), paymentIntentId, planName
         ));
+    }
+
+    /** Solo admins de plataforma: el gateway fija X-User-Type a partir del token. */
+    @PostMapping("/admin/subscriptions/{tenantId}/override")
+    public ResponseEntity<SubscriptionResponse> adminOverride(
+            @PathVariable UUID tenantId,
+            @RequestParam String planName,
+            @RequestHeader(value = "X-User-Type", required = false) String userType
+    ) {
+        if (!"ADMIN".equals(userType)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Platform admin required");
+        }
+        return ResponseEntity.ok(billingService.overridePlan(tenantId, planName));
     }
 
     @GetMapping("/subscriptions")

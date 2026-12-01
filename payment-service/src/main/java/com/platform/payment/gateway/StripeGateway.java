@@ -1,5 +1,7 @@
 package com.platform.payment.gateway;
 
+import com.platform.shared.error.UpstreamServiceException;
+
 import com.platform.payment.dto.ChargeResponse;
 import com.platform.payment.dto.PaymentIntentRequest;
 import com.platform.payment.dto.PaymentIntentResponse;
@@ -56,7 +58,7 @@ public class StripeGateway implements PaymentGateway{
             );
         } catch (StripeException e) {
             log.error("Stripe createPaymentIntent error: {}", e.getMessage());
-            throw new RuntimeException("Failed to create payment intent: " + e.getMessage());
+            throw new UpstreamServiceException("Failed to create payment intent", e);
         }
     }
 
@@ -101,7 +103,7 @@ public class StripeGateway implements PaymentGateway{
 
         } catch (Exception e) {
             log.error("Stripe confirmPayment error: {}", e.getMessage());
-            throw new RuntimeException("Failed to confirm payment: " + e.getMessage());
+            throw new UpstreamServiceException("Failed to confirm payment", e);
         }
     }
 
@@ -138,7 +140,7 @@ public class StripeGateway implements PaymentGateway{
             );
         } catch (Exception e) {
             log.error("Stripe refund error: {}", e.getMessage());
-            throw new RuntimeException("Failed to refund: " + e.getMessage());
+            throw new UpstreamServiceException("Failed to refund payment", e);
         }
     }
 

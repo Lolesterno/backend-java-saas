@@ -1,5 +1,8 @@
 package com.platform.auth.service;
 
+import com.platform.shared.error.ConflictException;
+import com.platform.shared.error.UnauthorizedException;
+
 import com.platform.auth.domain.AdminUser;
 import com.platform.auth.dto.AdminLoginRequest;
 import com.platform.auth.dto.AdminLoginResponse;
@@ -30,12 +33,10 @@ public class AdminAuthService {
     public AdminLoginResponse login(AdminLoginRequest request) {
         AdminUser admin = adminUserRepository
                 .findByEmailAndActiveTrue(request.email())
-                .orElseThrow(() -> new IllegalArgumentException("User not activate"));
-
-        log.info("Admin info: {} ({})", admin.getEmail(), passwordEncoder.matches(request.password(), admin.getPassword()));
+                .orElseThrow(() -> new UnauthorizedException("User not activate"));
 
         if (!passwordEncoder.matches(request.password(), admin.getPassword())) {
-            throw new IllegalArgumentException("Invalid password credentials");
+            throw new UnauthorizedException("Invalid password credentials");
         }
 
         admin.setLastLoginAt(OffsetDateTime.now());
@@ -59,7 +60,7 @@ public class AdminAuthService {
     @Transactional
     public AdminUser createAdmin(CreateAdminRequest request, UUID createdBy) {
         if (adminUserRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Email already Exists");
+            throw new ConflictException("Email already Exists");
         }
 
         AdminUser admin = AdminUser.builder()

@@ -1,5 +1,7 @@
 package com.platform.admin.service;
 
+import com.platform.shared.error.NotFoundException;
+
 import com.platform.admin.client.BillingClient;
 import com.platform.admin.client.TenantClient;
 import com.platform.admin.dto.AdminMetricsResponse;
@@ -83,7 +85,7 @@ public class AdminService {
 
     public Map<String, Object> getTenantById(String id) {
         Map<String, Object> tenant = tenantClient.getTenantById(id);
-        if (tenant == null) throw new IllegalArgumentException("Tenant not found: " + id);
+        if (tenant == null) throw new NotFoundException("Tenant not found: " + id);
         return tenant;
     }
 

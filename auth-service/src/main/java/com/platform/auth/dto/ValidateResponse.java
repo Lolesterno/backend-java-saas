@@ -6,6 +6,11 @@ public record ValidateResponse(
         boolean valid,
         UUID userId,
         UUID tenantId,
-        String role
+        String role,
+        /* USER (token de dashboard), ADMIN (admin de plataforma) o API_KEY */
+        String type
 ) {
+    public static ValidateResponse invalid() {
+        return new ValidateResponse(false, null, null, null, null);
+    }
 }

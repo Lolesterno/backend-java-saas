@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,9 +38,10 @@ public class AdminAuthController {
     @PostMapping("/admins")
     public ResponseEntity<Map<String, Object>> createAdmin(
             @Valid @RequestBody CreateAdminRequest request,
-            @RequestHeader(value = "X-Admin-Id", required = false) UUID adminId
+            @AuthenticationPrincipal AdminUser currentAdmin
             ) {
-        AdminUser admin = adminAuthService.createAdmin(request, adminId);
+        // createdBy sale del token autenticado, no de una cabecera que el cliente pueda falsificar
+        AdminUser admin = adminAuthService.createAdmin(request, currentAdmin.getId());
         return ResponseEntity.ok(Map.of(
                 "id", admin.getId(),
                 "name", admin.getName(),

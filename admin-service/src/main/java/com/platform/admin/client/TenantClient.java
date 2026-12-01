@@ -24,7 +24,7 @@ public class TenantClient {
         try {
             return webClientBuilder.build()
                     .get()
-                    .uri(tenantServiceUrl + "/tenants")
+                    .uri(tenantServiceUrl + "/tenants/all")
                     .retrieve()
                     .bodyToMono(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
                     .block();

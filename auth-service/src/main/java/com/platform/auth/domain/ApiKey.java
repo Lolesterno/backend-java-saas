@@ -21,6 +21,10 @@ public class ApiKey {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    /** Id del propietario sin cargar la entidad User (en el schema del tenant no hay FK a public.users). */
+    @Column(name = "user_id", insertable = false, updatable = false)
+    private UUID userId;
+
     @Column(nullable = false)
     private String name;
 

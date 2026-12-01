@@ -36,6 +36,8 @@ public class RoomStateService {
     private final ConcurrentHashMap<String, Set<String>> waitingRooms = new ConcurrentHashMap<>();
 
     private static final int ROOM_TTL_HOURS = 2;
+    /** Misma clave para escribir, consultar y borrar la sala (BUG-MEET-01). */
+    static final String ROOM_KEY_PREFIX = "meet:room:";
 
     public void registerSession(WebSocketSession session, String name, String tenantId) {
         sessions.put(session.getId(), session);
@@ -75,7 +77,7 @@ public class RoomStateService {
         roomHosts.put(roomId, hostSessionId);
 
         redisTemplate.opsForValue().set(
-                "meet:room" + roomId, hostSessionId, ROOM_TTL_HOURS, TimeUnit.HOURS
+                ROOM_KEY_PREFIX + roomId, hostSessionId, ROOM_TTL_HOURS, TimeUnit.HOURS
         );
         log.info("Room created: {} by host {}", roomId, hostSessionId);
     }
@@ -100,7 +102,7 @@ public class RoomStateService {
     }
 
     public boolean roomExists(String roomId) {
-        return redisTemplate.hasKey("meet:room:" + roomId);
+        return Boolean.TRUE.equals(redisTemplate.hasKey(ROOM_KEY_PREFIX + roomId));
     }
 
     public Set<String> getRoomSessions(String roomId) {
@@ -120,7 +122,7 @@ public class RoomStateService {
         roomSessions.remove(roomId);
         waitingRooms.remove(roomId);
         roomHosts.remove(roomId);
-        redisTemplate.delete("meet:room:" + roomId);
+        redisTemplate.delete(ROOM_KEY_PREFIX + roomId);
         log.info("Room closed: {}", roomId);
     }
 
