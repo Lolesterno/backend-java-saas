@@ -2,6 +2,7 @@ package com.platform.billing.controller;
 
 import com.platform.billing.dto.*;
 import com.platform.billing.service.BillingService;
+import com.platform.shared.security.Caller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,7 @@ public class BillingController {
 
     @GetMapping("/subscriptions/{tenantId}")
     public ResponseEntity<SubscriptionResponse> getSubscription(@PathVariable UUID tenantId) {
+        Caller.current().requireTenantAccess(tenantId);
         return ResponseEntity.ok(billingService.getSubscription(tenantId));
     }
 
@@ -35,6 +37,7 @@ public class BillingController {
             @RequestHeader("X-Tenant-Id") String tenantId,
             @RequestHeader(value = "X-Tenant-Email", required = false) String email
             ) {
+        Caller.current().requireTenantManager(UUID.fromString(tenantId));
         return ResponseEntity.ok(billingService.checkout(
                     UUID.fromString(tenantId),
                     email != null ? email : "tenant@platform.com",
@@ -48,6 +51,7 @@ public class BillingController {
             @RequestParam String paymentIntentId,
             @RequestParam String planName
     ) {
+        Caller.current().requireTenantManager(UUID.fromString(tenantId));
         return ResponseEntity.ok(billingService.activatePlan(
                 UUID.fromString(tenantId), paymentIntentId, planName
         ));
@@ -57,17 +61,15 @@ public class BillingController {
     @PostMapping("/admin/subscriptions/{tenantId}/override")
     public ResponseEntity<SubscriptionResponse> adminOverride(
             @PathVariable UUID tenantId,
-            @RequestParam String planName,
-            @RequestHeader(value = "X-User-Type", required = false) String userType
+            @RequestParam String planName
     ) {
-        if (!"ADMIN".equals(userType)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Platform admin required");
-        }
+        Caller.current().requirePlatformAdmin();
         return ResponseEntity.ok(billingService.overridePlan(tenantId, planName));
     }
 
     @GetMapping("/subscriptions")
     public ResponseEntity<List<SubscriptionResponse>> getAllSubscriptions() {
+        Caller.current().requirePlatformAdmin();
         return ResponseEntity.ok(billingService.getAllSubscriptions());
     }
 

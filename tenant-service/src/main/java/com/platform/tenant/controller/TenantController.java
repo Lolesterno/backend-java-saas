@@ -1,5 +1,6 @@
 package com.platform.tenant.controller;
 
+import com.platform.shared.security.Caller;
 import com.platform.tenant.dto.*;
 import com.platform.tenant.repository.TenantRepository;
 import com.platform.tenant.service.TenantService;
@@ -21,11 +22,13 @@ public class TenantController {
 
     @PostMapping("/create")
     public ResponseEntity<TenantResponse> create(@Valid @RequestBody CreateTenantRequest request) {
+        Caller.current().requirePlatformAdmin();
         return ResponseEntity.ok(tenantService.create(request));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<TenantResponse> getById(@PathVariable UUID id) {
+        Caller.current().requireTenantAccess(id);
         return ResponseEntity.ok(tenantService.getById(id));
     }
 
@@ -34,11 +37,13 @@ public class TenantController {
             @PathVariable UUID id,
             @Valid @RequestBody CreateTenantRequest request
     ) {
+        Caller.current().requireTenantManager(id);
         return ResponseEntity.ok(tenantService.update(id, request));
     }
 
     @GetMapping("/{id}/branding")
     public ResponseEntity<BrandingResponse> getBranding(@PathVariable UUID id) {
+        Caller.current().requireTenantAccess(id);
         return  ResponseEntity.ok(tenantService.getBranding(id));
     }
 
@@ -47,11 +52,13 @@ public class TenantController {
             @PathVariable UUID id,
             @RequestBody BrandingRequest request
             ) {
+        Caller.current().requireTenantManager(id);
         return ResponseEntity.ok(tenantService.updateBranding(id, request));
     }
 
     @GetMapping("/{id}/members")
     public ResponseEntity<List<MemberResponse>> listMembers(@PathVariable UUID id) {
+        Caller.current().requireTenantAccess(id);
         return ResponseEntity.ok(tenantService.listMembers(id));
     }
 
@@ -60,6 +67,7 @@ public class TenantController {
             @PathVariable UUID id,
             @Valid @RequestBody InviteMemberRequest request
     ) {
+        Caller.current().requireTenantManager(id);
         return ResponseEntity.ok(tenantService.addMember(id, request));
     }
 
@@ -68,6 +76,7 @@ public class TenantController {
             @PathVariable UUID id,
             @PathVariable UUID userId
     ) {
+        Caller.current().requireTenantManager(id);
         tenantService.removeMember(id, userId);
         return ResponseEntity.noContent().build();
     }
@@ -82,6 +91,7 @@ public class TenantController {
 
     @GetMapping("/all")
     public ResponseEntity<List<TenantResponse>> getAll() {
+        Caller.current().requirePlatformAdmin();
         return ResponseEntity.ok(tenantService.getAll());
     }
 
@@ -90,6 +100,7 @@ public class TenantController {
             @PathVariable UUID id,
             @RequestParam boolean active
     ) {
+        Caller.current().requirePlatformAdmin();
         tenantService.toggleStatus(id, active);
         return ResponseEntity.noContent().build();
     }

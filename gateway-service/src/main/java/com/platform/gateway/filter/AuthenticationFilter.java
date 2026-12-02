@@ -28,7 +28,8 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
             "/api/v1/admin/auth/login",
-            "/actuator/health"
+            "/actuator/health",
+            "/ws/meet"
     );
 
     /** Rutas del panel de plataforma: solo tokens de administrador (type=ADMIN). */

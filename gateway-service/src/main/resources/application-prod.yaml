@@ -50,6 +50,10 @@ spring:
             - Path=/api/v1/bookings/**
           filters:
             - StripPrefix=2
+        - id: meet-ws
+          uri: ws://localhost:8008
+          predicates:
+            - Path=ws/meet/**
         - id: meet-service
           uri: http://meet-service:8008
           predicates:
